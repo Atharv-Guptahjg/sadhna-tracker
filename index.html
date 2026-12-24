@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sadhana Productivity Tracker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#9a4a0c">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1c1b19;--mut:#6b6860;--line:#e3e0d8;--acc:#9a4a0c;--accbg:#fbeede;--pos:#2a78d6;--neg:#d63c3b;--good:#1d7a33}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141413;--card:#1f1e1c;--ink:#efede8;--mut:#a5a196;--line:#35332f;--acc:#f0a35e;--accbg:#3a2a1b;--pos:#3987e5;--neg:#e66767;--good:#63c178}}
+:root[data-theme=dark]{--bg:#141413;--card:#1f1e1c;--ink:#efede8;--mut:#a5a196;--line:#35332f;--acc:#f0a35e;--accbg:#3a2a1b;--pos:#3987e5;--neg:#e66767;--good:#63c178}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Noto Sans','Noto Sans Devanagari',system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:12px 14px 90px}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
+h1{font-size:19px;margin:0}h2{font-size:16px;margin:0 0 8px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav{display:flex;gap:4px;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:6px;z-index:5;justify-content:center}
+nav button{flex:1;max-width:130px;border:0;background:none;color:var(--mut);padding:6px 2px;font-size:12px}
+nav button[aria-current=page]{background:var(--accbg);color:var(--acc);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;gap:12px}@media(min-width:760px){.grid{grid-template-columns:1fr 1fr;align-items:start}.grid>div{min-width:0}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.mut{color:var(--mut);font-size:13px}.big{font-size:38px;font-weight:700;line-height:1.1}
+.item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}.item .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.item input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.pts{font-weight:700;color:var(--pos);white-space:nowrap}.pts.n{color:var(--neg)}
+.now{background:var(--accbg);border-radius:8px;padding-left:8px!important;padding-right:8px!important}
+.tag{display:inline-block;background:var(--accbg);color:var(--acc);border-radius:20px;padding:2px 10px;font-size:13px;font-weight:600}
+.meter{height:10px;background:var(--line);border-radius:6px;overflow:hidden;position:relative;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--pos);border-radius:6px}
+.tabs button[aria-pressed=true]{background:var(--accbg);color:var(--acc);border-color:var(--acc);font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal button{padding:3px 1px;min-height:66px;font-size:11px;line-height:1.3;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.cal button b{font-size:15px}.cal button.ek,.cal button.pu{background:var(--accbg)}.cal button.sel{border:2px solid var(--acc)}
+.cal .f{color:var(--acc);font-weight:700}
+.days{display:flex;gap:4px;flex-wrap:wrap}.days label{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:3px 6px;display:flex;gap:3px;align-items:center}
+.form{display:grid;gap:8px}.form label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+svg{width:100%;height:auto;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:5px 4px;border-top:1px solid var(--line)}
+.banner{background:var(--accbg);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+textarea{width:100%;min-height:80px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1 id="title"></h1><div class="mut" id="sync" role="status"></div></div><button id="langbtn"></button></header>
+<main id="main"></main>
+</div>
+<nav id="nav"></nav>
+<script src="firebase-config.js"></script>
+<script src="sync.js"></script>
+<script>
+/* Panchang engine: Sun/Moon positions (Meeus, truncated series), tithi, lunar month, festivals. */
+var Panchang = (function () {
+  var R = Math.PI / 180;
+  function norm(x) { return ((x % 360) + 360) % 360; }
+  // jd in UT -> Julian centuries TT (delta T about 70 s)
+  function T_(jd) { return (jd + 70 / 86400 - 2451545) / 36525; }
+  function sunLong(jd) {
+    var T = T_(jd);
+    var L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+    var M = (357.52911 + 35999.05029 * T - 0.0001537 * T * T) * R;
+    var C = (1.914602 - 0.004817 * T) * Math.sin(M) + (0.019993 - 0.000101 * T) * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M);
+    var om = (125.04 - 1934.136 * T) * R;
+    return norm(L0 + C - 0.00569 - 0.00478 * Math.sin(om));
+  }
+  // [D, M, M', F, coefficient in 1e-6 deg]
+  var MT = [[0,0,1,0,6288774],[2,0,-1,0,1274027],[2,0,0,0,658314],[0,0,2,0,213618],[0,1,0,0,-185116],[0,0,0,2,-114332],[2,0,-2,0,58793],[2,-1,-1,0,57066],[2,0,1,0,53322],[2,-1,0,0,45758],[0,1,-1,0,-40923],[1,0,0,0,-34720],[0,1,1,0,-30383],[2,0,0,-2,15327],[0,0,1,2,-12528],[0,0,1,-2,10980],[4,0,-1,0,10675],[0,0,3,0,10034],[4,0,-2,0,8548],[2,1,-1,0,-7888],[2,1,0,0,-6766],[1,0,-1,0,-5163],[1,1,0,0,4987],[2,-1,1,0,4036],[2,0,2,0,3994],[4,0,0,0,3861],[2,0,-3,0,3665],[0,1,-2,0,-2689],[2,0,-1,2,-2602],[2,-1,-2,0,2390],[1,0,1,0,-2348],[2,-2,0,0,2236],[0,1,2,0,-2120],[0,2,0,0,-2069],[2,-2,-1,0,2048],[2,0,1,-2,-1773],[2,0,0,2,-1595],[4,-1,-1,0,1215],[0,0,2,2,-1110],[3,0,-1,0,-892],[2,1,1,0,-810],[4,-1,-2,0,759],[0,2,-1,0,-713],[2,2,-1,0,-700],[2,1,-2,0,691]];
+  function moonLong(jd) {
+    var T = T_(jd);
+    var Lp = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T;
+    var D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
+    var M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T * T;
+    var Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
+    var F = 93.272095 + 483202.0175233 * T - 0.0036539 * T * T;
+    var E = 1 - 0.002516 * T - 0.0000074 * T * T, s = 0, i, t;
+    for (i = 0; i < MT.length; i++) {
+      t = MT[i];
+      var k = t[1] === 0 ? 1 : Math.abs(t[1]) === 1 ? E : E * E;
+      s += t[4] * k * Math.sin((t[0] * D + t[1] * M + t[2] * Mp + t[3] * F) * R);
+    }
+    s += 3958 * Math.sin((119.75 + 131.849 * T) * R) + 1962 * Math.sin((Lp - F) * R) + 318 * Math.sin((53.09 + 479264.29 * T) * R);
+    var om = (125.04 - 1934.136 * T) * R;
+    return norm(Lp + s / 1e6 - 0.00478 * Math.sin(om));
+  }
+  function ayan(jd) { return 23.853 + 1.396971 * T_(jd) + 0.000308 * T_(jd) * T_(jd); }
+  function sidSun(jd) { return norm(sunLong(jd) - ayan(jd)); }
+  function elong(jd) { return norm(moonLong(jd) - sunLong(jd)); }
+  function tithiAt(jd) { return Math.floor(elong(jd) / 12) + 1; }
+
+  // Local hour of sunrise (-1) or sunset (+1). dayNum = days since 1970-01-01.
+  function sunEvent(dayNum, loc, sign) {
+    var jd0 = dayNum + 2440587.5;
+    var h = sign < 0 ? 6 : 18, i;
+    for (i = 0; i < 2; i++) {
+      var jd = jd0 + (h - loc.tz) / 24;
+      var T = T_(jd), lam = sunLong(jd) * R, eps = (23.439291 - 0.0130042 * T) * R;
+      var dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+      var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) / R;
+      var L0 = norm(280.46646 + 36000.76983 * T);
+      var eot = norm(L0 - 0.0057183 - ra + 180) - 180; // degrees
+      var cosH = (Math.sin(-0.833 * R) - Math.sin(loc.lat * R) * Math.sin(dec)) / (Math.cos(loc.lat * R) * Math.cos(dec));
+      var H = Math.acos(Math.max(-1, Math.min(1, cosH))) / R;
+      h = 12 + loc.tz - loc.lon / 15 - eot / 15 + sign * H / 15;
+    }
+    return h;
+  }
+
+  function newMoonNear(jd) { // the new moon at or before jd
+    var t = jd - elong(jd) / 12.19075, i;
+    for (i = 0; i < 6; i++) { var e = elong(t); if (e > 180) e -= 360; t -= e / 12.19075; }
+    if (t > jd + 1e-4) return newMoonNear(jd - 2);
+    return t;
+  }
+  function lunarMonth(jd) { // amanta month, 0 = Chaitra
+    var a = newMoonNear(jd), b = newMoonNear(a + 32);
+    var sa = Math.floor(sidSun(a) / 30), sb = Math.floor(sidSun(b) / 30);
+    return { m: (sa + 1) % 12, adhik: sa === sb };
+  }
+
+  var cache = {}, cacheKey = '';
+  function day(dayNum, loc) {
+    var key = loc.lat + ',' + loc.lon + ',' + loc.tz;
+    if (key !== cacheKey) { cache = {}; cacheKey = key; }
+    if (cache[dayNum]) return cache[dayNum];
+    var jd0 = dayNum + 2440587.5 - loc.tz / 24;
+    var rise = sunEvent(dayNum, loc, -1), set = sunEvent(dayNum, loc, 1);
+    var jr = jd0 + rise / 24;
+    var tithi = tithiAt(jr), lm = lunarMonth(jr);
+    var o = { n: dayNum, rise: rise, set: set, jd0: jd0, tithi: tithi, month: lm.m, adhik: lm.adhik };
+    o.paksha = tithi <= 15 ? 0 : 1;
+    o.pmonth = (o.paksha === 1 && !lm.adhik) ? (lm.m + 1) % 12 : lm.m; // purnimanta name
+    cache[dayNum] = o;
+    return o;
+  }
+
+  function hourFor(d, when) {
+    var len = d.set - d.rise;
+    switch (when) {
+      case 'rise': return d.rise;
+      case 'noon': return d.rise + len * 0.5;
+      case 'aparahna': return d.rise + len * 0.7;
+      case 'pradosh': return d.set + 1.2;
+      case 'moonrise': return d.set + 2.2;
+      case 'midnight': return d.set + (24 - len) / 2;
+    }
+  }
+  function tithiWhen(d, when) { return tithiAt(d.jd0 + hourFor(d, when) / 24); }
+
+  // Is dayNum the observance day of tithi t under rule `when`?
+  function observes(n, loc, t, when, preferSecond) {
+    function hit(k) { return tithiWhen(day(k, loc), when) === t; }
+    if (hit(n)) return preferSecond ? !hit(n + 1) : !hit(n - 1);
+    // skipped tithi: no day has it at the chosen time, take the day it begins
+    var prev = t === 1 ? 30 : t - 1;
+    var a = tithiWhen(day(n, loc), when), b = tithiWhen(day(n + 1, loc), when);
+    var nxt = (t % 30) + 1, nxt2 = (nxt % 30) + 1;
+    return a === prev && (b === nxt || b === nxt2);
+  }
+
+  // Ekadashi (Smarta): tithi at sunrise; second day if it spans two sunrises;
+  // a day earlier if the following Dwadashi is skipped.
+  function isEkadashi(n, loc, t) {
+    function at(k) { return day(k, loc).tithi; }
+    var after = ((t + 1) % 30) + 1; // tithi two after Ekadashi
+    if (at(n) === t) return at(n + 1) !== t && at(n + 1) !== after;
+    if (at(n + 1) === t) return at(n + 2) === after;
+    return at(n) === t - 1 && at(n + 1) === t + 1;
+  }
+
+  // [amanta month, tithi 1..30, rule, Hindi, English, preferSecond]
+  var F = [
+    [9,30,'rise','मौनी अमावस्या','Mauni Amavasya'],
+    [10,5,'noon','वसंत पंचमी','Vasant Panchami'],
+    [10,7,'rise','रथ सप्तमी','Ratha Saptami'],
+    [10,29,'midnight','महाशिवरात्रि','Maha Shivratri'],
+    [11,15,'pradosh','होलिका दहन','Holika Dahan'],
+    [0,1,'rise','चैत्र नवरात्रि आरंभ / गुड़ी पड़वा','Chaitra Navratri / Gudi Padwa'],
+    [0,3,'rise','गणगौर','Gangaur'],
+    [0,9,'noon','राम नवमी','Ram Navami'],
+    [0,15,'rise','हनुमान जयंती','Hanuman Jayanti'],
+    [1,3,'rise','अक्षय तृतीया','Akshaya Tritiya'],
+    [1,9,'noon','सीता नवमी','Sita Navami'],
+    [1,14,'pradosh','नरसिंह जयंती','Narasimha Jayanti'],
+    [1,15,'rise','बुद्ध पूर्णिमा','Buddha Purnima',1],
+    [1,30,'noon','वट सावित्री व्रत','Vat Savitri'],
+    [2,10,'rise','गंगा दशहरा','Ganga Dussehra'],
+    [2,15,'noon','वट पूर्णिमा','Vat Purnima'],
+    [3,2,'rise','जगन्नाथ रथ यात्रा','Rath Yatra'],
+    [3,15,'rise','गुरु पूर्णिमा','Guru Purnima'],
+    [4,3,'rise','हरियाली तीज','Hariyali Teej'],
+    [4,5,'rise','नाग पंचमी','Nag Panchami'],
+    [4,15,'rise','रक्षा बंधन','Raksha Bandhan'],
+    [4,18,'rise','कजरी तीज','Kajari Teej'],
+    [4,23,'midnight','श्रीकृष्ण जन्माष्टमी','Krishna Janmashtami'],
+    [5,3,'rise','हरतालिका तीज','Hartalika Teej'],
+    [5,4,'noon','गणेश चतुर्थी','Ganesh Chaturthi'],
+    [5,5,'rise','ऋषि पंचमी','Rishi Panchami'],
+    [5,14,'rise','अनंत चतुर्दशी','Anant Chaturdashi'],
+    [5,16,'aparahna','पितृ पक्ष आरंभ','Pitru Paksha begins'],
+    [5,30,'aparahna','सर्व पितृ अमावस्या','Sarva Pitru Amavasya'],
+    [6,1,'rise','शारदीय नवरात्रि आरंभ','Sharad Navratri begins'],
+    [6,8,'rise','दुर्गा अष्टमी','Durga Ashtami'],
+    [6,9,'aparahna','महा नवमी','Maha Navami'],
+    [6,10,'aparahna','दशहरा','Dussehra'],
+    [6,15,'midnight','शरद पूर्णिमा','Sharad Purnima'],
+    [6,19,'moonrise','करवा चौथ','Karwa Chauth'],
+    [6,23,'pradosh','अहोई अष्टमी','Ahoi Ashtami'],
+    [6,28,'pradosh','धनतेरस','Dhanteras'],
+    [6,29,'rise','नरक चतुर्दशी','Narak Chaturdashi'],
+    [6,30,'pradosh','दीपावली','Diwali'],
+    [7,1,'rise','गोवर्धन पूजा','Govardhan Puja'],
+    [7,2,'aparahna','भाई दूज','Bhai Dooj'],
+    [7,6,'pradosh','छठ पूजा','Chhath Puja'],
+    [7,12,'rise','तुलसी विवाह','Tulsi Vivah'],
+    [7,15,'rise','कार्तिक पूर्णिमा / गुरु नानक जयंती','Kartik Purnima / Guru Nanak Jayanti',1],
+    [8,5,'rise','विवाह पंचमी','Vivah Panchami'],
+    [8,11,'rise','गीता जयंती','Gita Jayanti'],
+    [8,15,'pradosh','दत्तात्रेय जयंती','Datta Jayanti']
+  ];
+  // Ekadashi names by amanta month: [shukla hi, en, krishna hi, en]
+  var EK = [
+    ['कामदा','Kamada','वरूथिनी','Varuthini'],['मोहिनी','Mohini','अपरा','Apara'],['निर्जला','Nirjala','योगिनी','Yogini'],
+    ['देवशयनी','Devshayani','कामिका','Kamika'],['श्रावण पुत्रदा','Shravana Putrada','अजा','Aja'],['परिवर्तिनी','Parsva','इंदिरा','Indira'],
+    ['पापांकुशा','Papankusha','रमा','Rama'],['देवउठनी','Devutthana','उत्पन्ना','Utpanna'],['मोक्षदा','Mokshada','सफला','Saphala'],
+    ['पौष पुत्रदा','Pausha Putrada','षटतिला','Shattila'],['जया','Jaya','विजया','Vijaya'],['आमलकी','Amalaki','पापमोचनी','Papamochani']
+  ];
+
+  var SOLAR = [[270,'मकर संक्रांति','Makar Sankranti'],[0,'मेष संक्रांति / बैसाखी','Mesha Sankranti / Baisakhi']];
+  var FIXED = { '01-01':['नव वर्ष','New Year'], '01-26':['गणतंत्र दिवस','Republic Day'], '08-15':['स्वतंत्रता दिवस','Independence Day'], '10-02':['गांधी जयंती','Gandhi Jayanti'], '12-25':['क्रिसमस','Christmas'] };
+
+  // Sankranti falling after sunset is observed the next day
+  function sankrantiDay(n, loc, deg) {
+    function past(k) { var d = day(k, loc); return norm(sidSun(d.jd0 + d.set / 24) - deg) < 180; }
+    return past(n) && !past(n - 1);
+  }
+
+  var evCache = {};
+  function events(n, loc) {
+    var key = n + '|' + loc.lat + ',' + loc.lon + ',' + loc.tz;
+    if (evCache[key]) return evCache[key];
+    var out = [], i, d = day(n, loc);
+    var iso = new Date(n * 864e5).toISOString().slice(5, 10);
+    // month of the tithi being tested (may differ from the sunrise month near new moon)
+    function monthOf(t, when) {
+      var h = d.jd0 + hourFor(d, when) / 24, k;
+      if (tithiAt(h) !== t) { for (k = 1; k <= 30; k++) { if (tithiAt(h + k / 24) === t) { h += k / 24; break; } } }
+      return lunarMonth(h);
+    }
+    for (i = 0; i < F.length; i++) {
+      var f = F[i];
+      // cheap filter before the exact test
+      var diff = ((f[1] - d.tithi) + 30) % 30;
+      if (diff > 2 && diff < 28) continue;
+      if (!observes(n, loc, f[1], f[2], f[5])) continue;
+      var lm = monthOf(f[1], f[2]);
+      if (lm.adhik || lm.m !== f[0]) continue;
+      out.push({ type: 'fest', hi: f[3], en: f[4] });
+      if (f[4] === 'Holika Dahan') out.holi = true;
+    }
+    // Holi (colours): the day after Holika Dahan
+    if (n && day(n - 1, loc).tithi >= 13 && day(n - 1, loc).tithi <= 16 && events(n - 1, loc).holi) out.push({ type: 'fest', hi: 'होली', en: 'Holi' });
+    [11, 26].forEach(function (t) {
+      var diff = ((t - d.tithi) + 30) % 30;
+      if (diff > 2 && diff < 28) return;
+      if (isEkadashi(n, loc, t)) {
+        var lm = monthOf(t, 'rise'), e = EK[lm.m], o = t === 11 ? 0 : 2;
+        var hi = lm.adhik ? (t === 11 ? 'पद्मिनी' : 'परमा') : e[o], en = lm.adhik ? (t === 11 ? 'Padmini' : 'Parama') : e[o + 1];
+        out.unshift({ type: 'ekadashi', hi: hi + ' एकादशी', en: en + ' Ekadashi' });
+      }
+    });
+    if (observes(n, loc, 15, 'pradosh')) out.push({ type: 'purnima', hi: 'पूर्णिमा', en: 'Purnima' });
+    if (observes(n, loc, 30, 'aparahna')) out.push({ type: 'amavasya', hi: 'अमावस्या', en: 'Amavasya' });
+    SOLAR.forEach(function (s) {
+      if (sankrantiDay(n, loc, s[0])) out.push({ type: 'fest', hi: s[1], en: s[2] });
+      if (s[0] === 270 && sankrantiDay(n + 1, loc, 270)) out.push({ type: 'fest', hi: 'लोहड़ी', en: 'Lohri' });
+    });
+    if (FIXED[iso]) out.push({ type: 'nat', hi: FIXED[iso][0], en: FIXED[iso][1] });
+    evCache[key] = out;
+    return out;
+  }
+  return { day: day, events: events };
+})();
+if (typeof module !== 'undefined') module.exports = Panchang;
+
+</script>
+<script>
+(function(){
+'use strict';
+var S = {
+ title:['साधना ट्रैकर','Sadhana Tracker'], today:['आज','Today'], schedule:['दिनचर्या','Schedule'], goals:['लक्ष्य','Activities'], calendar:['पंचांग','Calendar'], reports:['रिपोर्ट','Reports'], settings:['सेटिंग','Settings'],
+ loading:['आपका डेटा लोड हो रहा है…','Loading your data…'], synced:['सभी उपकरणों पर सिंक','Synced across your devices'], local:['केवल इसी उपकरण पर सहेजा जा रहा है','Saved on this device only'], mem:['सहेजा नहीं जा सकता — बंद करने से पहले बैकअप लें','Cannot save here — take a backup before closing'], saveErr:['सहेजना विफल — बैकअप लें और पेज दोबारा खोलें','Saving failed — take a backup and reopen the page'], cant:['डेटा तक अभी पहुँच नहीं हो पा रही। इंटरनेट जाँचें।','Your data cannot be reached yet. Check your internet.'],
+ startsOn:['अंक गिनना शुरू होगा: ','Scoring starts on '], futureDay:['भविष्य के दिन पर निशान नहीं लगा सकते।','Future days cannot be ticked.'],
+ dayScore:['दिन का स्कोर','Day score'], target:['लक्ष्य','Target'], met:['लक्ष्य पूरा ✓','Target met ✓'], earned:['अर्जित','Earned'], penalty:['कटौती','Penalty'], possible:['कुल संभव','Possible'],
+ daily:['दैनिक लक्ष्य','Daily targets'], weekly:['साप्ताहिक लक्ष्य','Weekly targets'], negative:['नकारात्मक (अंक कटेंगे)','Negative (points deducted)'], sched:['आज की दिनचर्या','Today\'s schedule'], note:['आज की गतिविधियाँ / टिप्पणी','Today\'s activities / notes'],
+ noActs:['अभी कोई गतिविधि नहीं है। "लक्ष्य" में अपनी गतिविधियाँ और अंक जोड़ें।','No activities yet. Add yours, with points, under "Activities".'], noSched:['दिनचर्या खाली है। "दिनचर्या" में जोड़ें।','Your schedule is empty. Add blocks under "Schedule".'], sample:['उदाहरण भरें (बाद में बदल सकते हैं)','Fill in examples (edit them later)'],
+ add:['जोड़ें','Add'], save:['सहेजें','Save'], cancel:['रद्द करें','Cancel'], edit:['बदलें','Edit'], remove:['हटाएँ','Remove'], sure:['पक्का? फिर दबाएँ','Sure? Tap again'],
+ name:['नाम','Name'], points:['अंक (काटने के लिए ऋणात्मक, जैसे -10)','Points (negative to deduct, e.g. -10)'], kind:['प्रकार','Type'], kd:['दैनिक','Daily'], kw:['साप्ताहिक','Weekly'], times:['सप्ताह में कितनी बार','Times per week'], ondays:['किन दिनों','On which days'], from:['से','From'], to:['तक','To'], what:['काम','Task'],
+ addAct:['नई गतिविधि','New activity'], editAct:['गतिविधि बदलें','Edit activity'], addBlock:['नया समय-खंड','New time block'], editBlock:['समय-खंड बदलें','Edit time block'], histNote:['अंक बदलने से पिछले दिनों के स्कोर नहीं बदलते।','Changing points never changes past scores.'], bad:['नाम और शून्य के अलावा अंक भरें।','Enter a name and points other than zero.'], badS:['समय और काम भरें, और कम से कम एक दिन चुनें।','Enter both times and a task, and pick at least one day.'],
+ week:['सप्ताह','Week'], month:['महीना','Month'], year:['वर्ष','Year'], life:['जीवनभर','Lifetime'], score:['स्कोर','Score'], soFar:['अब तक','so far'], nodata:['इस अवधि में अभी कोई स्कोर नहीं।','No score in this period yet.'], tap:['मान देखने के लिए पट्टी दबाएँ।','Tap a bar to see its value.'], table:['तालिका देखें','Show as table'], byAct:['गतिविधि के अनुसार','By activity'], done:['किया','Done'], period:['अवधि','Period'],
+ lang:['भाषा','Language'], city:['शहर (सूर्योदय के लिए)','City (for sunrise)'], naming:['मास गणना','Month naming'], purni:['पूर्णिमांत (उत्तर भारत)','Purnimanta (North India)'], amant:['अमांत (गुजरात, महाराष्ट्र, दक्षिण)','Amanta (Gujarat, Maharashtra, South)'], dt:['दैनिक लक्ष्य %','Daily target %'], wt:['साप्ताहिक / मासिक / वार्षिक लक्ष्य %','Weekly / monthly / yearly target %'], start:['ट्रैकिंग आरंभ तिथि','Tracking start date'],
+ backup:['बैकअप','Backup'], exp:['बैकअप फ़ाइल डाउनलोड करें','Download backup file'], imp:['बैकअप से वापस लाएँ','Restore from backup'], backupNote:['हर महीने एक बैकअप रखें। यही आपके डेटा की अपनी प्रति है।','Keep a backup every month. It is your own copy of your data.'], restored:['डेटा वापस आ गया।','Data restored.'], badFile:['यह सही बैकअप फ़ाइल नहीं है।','This is not a valid backup file.'],
+ sunrise:['सूर्योदय','Sunrise'], sunset:['सूर्यास्त','Sunset'], vs:['विक्रम संवत','Vikram Samvat'], adhik:['अधिक ','Adhik '], thisMonth:['इस महीने के व्रत और त्योहार','Fasts and festivals this month'], calNote:['तिथियाँ खगोलीय गणना से हैं। व्रत से पहले अपने स्थानीय पंचांग से मिलान करें; परंपरा के अनुसार एक दिन का अंतर हो सकता है।','Dates are calculated astronomically. Confirm fasts with your local panchang; traditions can differ by a day.']
+};
+var MONTHS=[['चैत्र','Chaitra'],['वैशाख','Vaishakha'],['ज्येष्ठ','Jyeshtha'],['आषाढ़','Ashadha'],['श्रावण','Shravana'],['भाद्रपद','Bhadrapada'],['आश्विन','Ashwin'],['कार्तिक','Kartika'],['मार्गशीर्ष','Margashirsha'],['पौष','Pausha'],['माघ','Magha'],['फाल्गुन','Phalguna']];
+var TN=[['प्रतिपदा','Pratipada'],['द्वितीया','Dwitiya'],['तृतीया','Tritiya'],['चतुर्थी','Chaturthi'],['पंचमी','Panchami'],['षष्ठी','Shashthi'],['सप्तमी','Saptami'],['अष्टमी','Ashtami'],['नवमी','Navami'],['दशमी','Dashami'],['एकादशी','Ekadashi'],['द्वादशी','Dwadashi'],['त्रयोदशी','Trayodashi'],['चतुर्दशी','Chaturdashi']];
+var CITIES={delhi:['दिल्ली','Delhi',28.61,77.21],mumbai:['मुंबई','Mumbai',19.08,72.88],kolkata:['कोलकाता','Kolkata',22.57,88.36],chennai:['चेन्नई','Chennai',13.08,80.27],bengaluru:['बेंगलुरु','Bengaluru',12.97,77.59],hyderabad:['हैदराबाद','Hyderabad',17.39,78.49],ahmedabad:['अहमदाबाद','Ahmedabad',23.02,72.57],pune:['पुणे','Pune',18.52,73.86],jaipur:['जयपुर','Jaipur',26.91,75.79],lucknow:['लखनऊ','Lucknow',26.85,80.95],patna:['पटना','Patna',25.59,85.14],bhopal:['भोपाल','Bhopal',23.26,77.41],varanasi:['वाराणसी','Varanasi',25.32,82.97],chandigarh:['चंडीगढ़','Chandigarh',30.73,76.78],guwahati:['गुवाहाटी','Guwahati',26.14,91.74]};
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function L(){return CFG.lang==='hi'?0:1}
+function t(k){return S[k][L()]}
+function pad(n){return (n<10?'0':'')+n}
+function dn(y,m,d){return Date.UTC(y,m,d)/864e5}
+function isoOf(n){return new Date(n*864e5).toISOString().slice(0,10)}
+function numOf(iso){return Date.parse(iso+'T00:00:00Z')/864e5}
+function todayN(){var d=new Date();return dn(d.getFullYear(),d.getMonth(),d.getDate())}
+function dow(n){return new Date(n*864e5).getUTCDay()}
+function monday(n){return n-((dow(n)+6)%7)}
+function loc(){var c=CITIES[CFG.city]||CITIES.delhi;return {lat:c[2],lon:c[3],tz:5.5}}
+function fmt(n,o){return new Intl.DateTimeFormat(CFG.lang==='hi'?'hi-IN':'en-IN',Object.assign({timeZone:'UTC'},o||{day:'numeric',month:'long',year:'numeric',weekday:'long'})).format(new Date(n*864e5))}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+
+/* ---------- data ---------- */
+function defaults(){return {v:1,lang:'en',city:'delhi',naming:'purni',start:'2027-01-01',dayTarget:80,weekTarget:80,acts:[],sched:[]}}
+var CFG=defaults(), LOG={}; /* LOG['2027-01'] = {days:{'05':{d:{},note:''}}} */
+var mode='loading', col=null, known={}, chains={}, saveFailed=false, LS='sadhana-v1';
+
+function lsSave(){ try{localStorage.setItem(LS,JSON.stringify({cfg:CFG,log:LOG}));}catch(e){mode='mem';status()} }
+function lsLoad(){ try{var o=JSON.parse(localStorage.getItem(LS));if(o){CFG=Object.assign(defaults(),o.cfg);LOG=o.log||{}}mode='local'}catch(e){mode='mem'} }
+function merge(a,b){for(var k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])){if(!a[k]||typeof a[k]!=='object')a[k]={};merge(a[k],b[k])}else a[k]=b[k]}return a}
+function write(id,fn){ // one write at a time per document
+  chains[id]=(chains[id]||Promise.resolve()).then(fn).then(function(){saveFailed=false;status()},function(){saveFailed=true;status()});
+}
+function saveCfg(){ if(mode==='db'){var copy=JSON.parse(JSON.stringify(CFG));write('config',function(){return col.doc('config').set(copy)});known.config=1}else lsSave() }
+function saveDay(n,patch){
+  var iso=isoOf(n), mk=iso.slice(0,7), dk=iso.slice(8), p={days:{}};p.days[dk]=patch;
+  if(!LOG[mk])LOG[mk]={days:{}};
+  merge(LOG[mk],p);
+  if(mode==='db'){var id='m-'+mk;
+    if(known[id]){write(id,function(){return col.doc(id).update(p)})}
+    else{known[id]=1;var full=JSON.parse(JSON.stringify(LOG[mk]));write(id,function(){return col.doc(id).set(full)})}
+  }else lsSave();
+}
+function dayLog(n){var iso=isoOf(n),m=LOG[iso.slice(0,7)];return (m&&m.days&&m.days[iso.slice(8)])||{}}
+function count(n,id){var d=dayLog(n).d;return (d&&d[id])||0}
+function status(){ $('sync').textContent=saveFailed?t('saveErr'):mode==='db'?(navigator.onLine?t('synced'):(CFG.lang==='hi'?'ऑफ़लाइन — इंटरनेट आने पर सिंक होगा':'Offline — will sync when online')):mode==='local'?t('local'):mode==='mem'?t('mem'):t('loading') }
+
+function boot(){
+  var timer;
+  function offline(){lsLoad();render()}
+  if(!(window.claude&&window.claude.use)){offline();return}
+  render();
+  Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+    var db=r[0],user=r[1];
+    if(!db||!user)return offline();
+    return user.id().then(function(id){
+      if(!id)return offline();
+      col=db.collection('data/users/'+id);
+      timer=setTimeout(function(){if(mode==='loading')$('sync').textContent=t('cant')},10000);
+      col.limit(1000).onSnapshot(function(snap){
+        if(mode==='loading'&&snap.metadata.fromCache&&(navigator.onLine||!snap.docs.length))return;
+        clearTimeout(timer);mode='db';
+        var cfg=null,log={};known={};
+        snap.docs.forEach(function(d){var data=JSON.parse(JSON.stringify(d.data()));known[d.id]=1;
+          if(d.id==='config')cfg=data;else if(d.id.indexOf('m-')===0)log[d.id.slice(2)]=data});
+        if(cfg)CFG=Object.assign(defaults(),cfg);
+        if(snap.metadata.fromCache){for(var k in log)LOG[k]=log[k]}else LOG=log;
+        // do not redraw under a field being typed in
+        var a=document.activeElement;
+        if(a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.type!=='checkbox'&&$('main').contains(a))status();else render();
+      },function(){saveFailed=true;status()});
+    });
+  }).catch(offline);
+}
+
+/* ---------- scoring ---------- */
+function ver(a,n){var v=null;for(var i=0;i<a.vers.length;i++)if(numOf(a.vers[i].from)<=n)v=a.vers[i];return v&&!v.off?v:null}
+function stats(n,perAct){
+  if(n<numOf(CFG.start)||n>todayN())return null;
+  var o={de:0,dm:0,we:0,wm:0,pen:0};
+  CFG.acts.forEach(function(a){
+    var v=ver(a,n);if(!v)return;
+    var c=count(n,a.id), e=0, sched=0;
+    if(v.p<0){o.pen+=-v.p*c}
+    else if(a.type==='w'){
+      var prior=0;for(var k=monday(n);k<n;k++)prior+=count(k,a.id);
+      var used=Math.max(0,Math.min(c,v.goal-prior));
+      o.we+=used*v.p;o.wm+=v.p*v.goal/7;sched=v.goal/7;
+    } else if(v.days.indexOf(dow(n))>=0){ sched=1;o.dm+=v.p;if(c)o.de+=v.p; }
+    if(perAct){var q=perAct[a.id]||(perAct[a.id]={a:a,done:0,of:0});q.done+=c;q.of+=sched}
+  });
+  return o;
+}
+function clamp(x){return Math.max(-100,Math.min(100,x))}
+function dayPct(n){var s=stats(n);return s&&s.dm>0?Math.round(clamp((s.de-s.pen)/s.dm*100)):null}
+function range(a,b,perAct){ // inclusive; period score includes weekly targets
+  var e=0,m=0,p=0,any=false;
+  for(var n=Math.max(a,numOf(CFG.start));n<=Math.min(b,todayN());n++){var s=stats(n,perAct);if(!s)continue;any=true;e+=s.de+s.we;m+=s.dm+s.wm;p+=s.pen}
+  return {pct:any&&m>0?Math.round(clamp((e-p)/m*100)):null,e:Math.round(e),m:Math.round(m),p:p};
+}
+
+/* ---------- views ---------- */
+var view='today', sel=null, rtype='week', ranchor=null, calM=null, editAct=null, editBlk=null, msg='';
+var TABS=['today','schedule','goals','calendar','reports','settings'];
+
+function tithiName(p){var i=p.tithi;if(i===15)return ['पूर्णिमा','Purnima'][L()];if(i===30)return ['अमावस्या','Amavasya'][L()];return TN[(i-1)%15][L()]}
+function panLine(n){
+  var p=Panchang.day(n,loc()), m=CFG.naming==='purni'?p.pmonth:p.month, y=new Date(n*864e5).getUTCFullYear(), mo=new Date(n*864e5).getUTCMonth();
+  var samvat=y+((mo<6&&p.month>=9)?56:57);
+  var pk=p.paksha?['कृष्ण पक्ष','Krishna paksha'][L()]:['शुक्ल पक्ष','Shukla paksha'][L()];
+  return (p.adhik?t('adhik'):'')+MONTHS[m][L()]+' · '+pk+' · '+tithiName(p)+' · '+t('vs')+' '+samvat;
+}
+function tags(n){return Panchang.events(n,loc()).map(function(e){return '<span class="tag">'+esc(L()?e.en:e.hi)+'</span>'}).join(' ')}
+function hm(h){var m=Math.round(h*60);return pad(Math.floor(m/60)%24)+':'+pad(m%60)}
+function meter(p,tg){return '<div class="meter"><i style="width:'+Math.max(0,p||0)+'%"></i></div><div class="mut">'+t('target')+' '+tg+'%'+(p!==null&&p>=tg?' · <b style="color:var(--good)">'+t('met')+'</b>':'')+'</div>'}
+function pct(p){return p===null?'—':p+'%'}
+
+function vToday(){
+  var n=sel===null?todayN():sel, s=stats(n), canTick=n>=numOf(CFG.start)&&n<=todayN()&&mode!=='loading', p=Panchang.day(n,loc());
+  var h='<div class="card"><div class="row sp"><button data-nav="-1" aria-label="previous day">‹</button><input type="date" id="pick" value="'+isoOf(n)+'"><button data-nav="0">'+t('today')+'</button><button data-nav="1" aria-label="next day">›</button></div>'+
+   '<h2 style="margin-top:10px">'+esc(fmt(n))+'</h2><div>'+esc(panLine(n))+'</div><div class="mut">'+t('sunrise')+' '+hm(p.rise)+' · '+t('sunset')+' '+hm(p.set)+'</div><div style="margin-top:6px">'+tags(n)+'</div></div>';
+  if(n<numOf(CFG.start))h+='<div class="banner">'+t('startsOn')+esc(fmt(numOf(CFG.start)))+'</div>';
+  else if(n>todayN())h+='<div class="banner">'+t('futureDay')+'</div>';
+  var dp=dayPct(n), w=range(monday(n),monday(n)+6);
+  h+='<div class="grid"><div><div class="card"><div class="row sp"><div><div class="mut">'+t('dayScore')+'</div><div class="big">'+pct(dp)+'</div></div><div style="text-align:right"><div class="mut">'+t('week')+'</div><div class="big">'+pct(w.pct)+'</div></div></div>'+meter(dp,CFG.dayTarget)+
+    (s?'<div class="mut">'+t('earned')+' '+s.de+' / '+s.dm+' · '+t('penalty')+' '+s.pen+'</div>':'')+'</div>';
+  var vn=Math.max(n,numOf(CFG.start)), groups={d:'',w:'',n:''};
+  CFG.acts.forEach(function(a){
+    var v=ver(a,vn);if(!v)return;var c=count(n,a.id), g=v.p<0?'n':a.type;
+    if(g==='d'&&v.days.indexOf(dow(n))<0)return;
+    var sub='';
+    if(g==='w'){var tot=0;for(var k=monday(n);k<monday(n)+7;k++)tot+=count(k,a.id);sub='<div class="mut">'+tot+' / '+v.goal+' · '+t('week')+'</div>'}
+    var ctl=g==='n'?'<button data-step="'+a.id+'" data-by="-1" '+(canTick&&c?'':'disabled')+' aria-label="minus">−</button><b>'+c+'</b><button data-step="'+a.id+'" data-by="1" '+(canTick?'':'disabled')+' aria-label="plus">+</button>':
+      '<input type="checkbox" id="c-'+a.id+'" data-tick="'+a.id+'" '+(c?'checked':'')+' '+(canTick?'':'disabled')+'>';
+    groups[g]+='<div class="item">'+(g==='n'?'':ctl)+'<label class="t" for="c-'+a.id+'">'+esc(a.name)+sub+'</label><span class="pts'+(v.p<0?' n':'')+'">'+(v.p>0?'+':'')+v.p+'</span>'+(g==='n'?ctl:'')+'</div>';
+  });
+  if(!groups.d&&!groups.w&&!groups.n)h+='<div class="card mut">'+t('noActs')+(CFG.acts.length?'':'<p><button data-sample '+(mode==='loading'?'disabled':'')+'>'+t('sample')+'</button></p>')+'</div>';
+  [['d','daily'],['w','weekly'],['n','negative']].forEach(function(g){if(groups[g[0]])h+='<div class="card"><h2>'+t(g[1])+'</h2>'+groups[g[0]]+'</div>'});
+  h+='</div><div>';
+  var now=new Date(), cur=pad(now.getHours())+':'+pad(now.getMinutes());
+  var blocks=CFG.sched.filter(function(b){return b.days.indexOf(dow(n))>=0}).sort(function(a,b){return a.s<b.s?-1:1});
+  h+='<div class="card"><h2>'+t('sched')+'</h2>'+(blocks.length?blocks.map(function(b){
+     var on=n===todayN()&&(b.s<b.e?cur>=b.s&&cur<b.e:cur>=b.s||cur<b.e);
+     return '<div class="item'+(on?' now':'')+'"><b>'+esc(b.s)+'–'+esc(b.e)+'</b><span class="t">'+esc(b.title)+'</span></div>'}).join(''):'<div class="mut">'+t('noSched')+'</div>')+'</div>';
+  h+='<div class="card"><h2>'+t('note')+'</h2><textarea id="note" maxlength="1000" aria-label="'+t('note')+'" '+(mode==='loading'?'disabled':'')+'>'+esc(dayLog(n).note||'')+'</textarea></div></div></div>';
+  return h;
+}
+
+function dayBoxes(sel_){var names=L()?['Sun','Mon','Tue','Wed','Thu','Fri','Sat']:['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'];
+  return '<div class="days">'+[1,2,3,4,5,6,0].map(function(i){return '<label><input type="checkbox" name="day" value="'+i+'" '+(sel_.indexOf(i)>=0?'checked':'')+'>'+names[i]+'</label>'}).join('')+'</div>'}
+function dayText(d){if(d.length===7)return '';var names=L()?['Sun','Mon','Tue','Wed','Thu','Fri','Sat']:['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'];return [1,2,3,4,5,6,0].filter(function(i){return d.indexOf(i)>=0}).map(function(i){return names[i]}).join(', ')}
+var ALL=[0,1,2,3,4,5,6];
+
+function vSchedule(){
+  var b=CFG.sched.filter(function(x){return x.id===editBlk})[0]||{s:'',e:'',title:'',days:ALL};
+  var list=CFG.sched.slice().sort(function(a,c){return a.s<c.s?-1:1}).map(function(x){return '<div class="item"><b>'+esc(x.s)+'–'+esc(x.e)+'</b><span class="t">'+esc(x.title)+'<div class="mut">'+dayText(x.days)+'</div></span><button data-eb="'+x.id+'">'+t('edit')+'</button><button data-del="sched" data-id="'+x.id+'">'+t('remove')+'</button></div>'}).join('');
+  return '<div class="grid"><div class="card"><h2>'+t(editBlk?'editBlock':'addBlock')+'</h2><form class="form" id="fblk"><div class="row"><label>'+t('from')+'<input type="time" id="bs" value="'+esc(b.s)+'"></label><label>'+t('to')+'<input type="time" id="be" value="'+esc(b.e)+'"></label></div><label>'+t('what')+'<input id="bt" maxlength="120" value="'+esc(b.title)+'"></label>'+dayBoxes(b.days)+'<div class="row"><button class="pri">'+t(editBlk?'save':'add')+'</button>'+(editBlk?'<button type="button" data-cancel>'+t('cancel')+'</button>':'')+'<span class="mut">'+esc(msg)+'</span></div></form></div><div class="card"><h2>'+t('schedule')+'</h2>'+(list||'<div class="mut">'+t('noSched')+'</div>')+'</div></div>';
+}
+
+function effN(){return Math.max(todayN(),numOf(CFG.start))}
+function vGoals(){
+  var n=effN(), a=CFG.acts.filter(function(x){return x.id===editAct})[0];
+  var v=(a&&ver(a,n))||{p:'',goal:3,days:ALL};
+  var list=CFG.acts.map(function(x){var w=ver(x,n);if(!w)return '';return '<div class="item"><span class="t">'+esc(x.name)+'<div class="mut">'+t(x.type==='w'?'kw':'kd')+(x.type==='w'&&w.p>0?' · '+w.goal+'×':'')+(x.type==='d'&&w.p>0?' '+dayText(w.days):'')+'</div></span><span class="pts'+(w.p<0?' n':'')+'">'+(w.p>0?'+':'')+w.p+'</span><button data-ea="'+x.id+'">'+t('edit')+'</button><button data-del="acts" data-id="'+x.id+'">'+t('remove')+'</button></div>'}).join('');
+  return '<div class="grid"><div class="card"><h2>'+t(a?'editAct':'addAct')+'</h2><form class="form" id="fact"><label>'+t('name')+'<input id="an" maxlength="100" value="'+esc(a?a.name:'')+'"></label><label>'+t('points')+'<input type="number" id="ap" min="-1000" max="1000" step="1" value="'+v.p+'"></label><label>'+t('kind')+'<select id="ak"><option value="d">'+t('kd')+'</option><option value="w" '+(a&&a.type==='w'?'selected':'')+'>'+t('kw')+'</option></select></label><label>'+t('times')+'<input type="number" id="ag" min="1" max="50" value="'+(v.goal||3)+'"></label><div class="mut">'+t('ondays')+' ('+t('kd')+')</div>'+dayBoxes(v.days||ALL)+'<div class="mut">'+t('histNote')+'</div><div class="row"><button class="pri">'+t(a?'save':'add')+'</button>'+(a?'<button type="button" data-cancel>'+t('cancel')+'</button>':'')+'<span class="mut">'+esc(msg)+'</span></div></form></div><div class="card"><h2>'+t('goals')+'</h2>'+(list||'<div class="mut">'+t('noActs')+'</div><p><button data-sample>'+t('sample')+'</button></p>')+'</div></div>';
+}
+
+function vCalendar(){
+  if(!calM){var d0=new Date(effN()*864e5);calM=[d0.getUTCFullYear(),d0.getUTCMonth()]}
+  var y=calM[0],m=calM[1],first=dn(y,m,1),last=dn(y,m+1,0),sn=sel===null?todayN():sel;
+  var heads=L()?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:['सोम','मंगल','बुध','गुरु','शुक्र','शनि','रवि'];
+  var h='<div class="card"><div class="row sp"><button data-cm="-1" aria-label="previous month">‹</button><h2 style="margin:0">'+esc(fmt(first,{month:'long',year:'numeric'}))+'</h2><button data-cm="1" aria-label="next month">›</button></div><div class="cal" style="margin-top:10px">'+heads.map(function(x){return '<div class="mut" style="text-align:center">'+x+'</div>'}).join('');
+  for(var i=0;i<(dow(first)+6)%7;i++)h+='<div></div>';
+  var list='';
+  for(var n=first;n<=last;n++){
+    var p=Panchang.day(n,loc()),ev=Panchang.events(n,loc()),cls=[];
+    if(ev.some(function(e){return e.type==='ekadashi'}))cls.push('ek');
+    if(ev.some(function(e){return e.type==='purnima'}))cls.push('pu');
+    if(n===sn)cls.push('sel');
+    var mark=ev.length?'<span class="f">'+(cls.indexOf('pu')>=0?'○ ':ev.some(function(e){return e.type==='amavasya'})?'● ':'✦ ')+'</span>':'';
+    var sc=dayPct(n);
+    h+='<button class="'+cls.join(' ')+'" data-day="'+n+'" title="'+esc(ev.map(function(e){return L()?e.en:e.hi}).join(', '))+'"><b>'+(n-first+1)+'</b><span>'+(p.paksha?(L()?'K':'कृ'):(L()?'S':'शु'))+' '+(p.tithi===15?'15':p.tithi===30?'30':(p.tithi-1)%15+1)+'</span>'+mark+(sc!==null?'<span class="mut" style="font-size:11px">'+sc+'%</span>':'')+'</button>';
+    if(ev.length)list+='<div class="item"><b style="min-width:64px">'+esc(fmt(n,{day:'numeric',month:'short'}))+'</b><span class="t">'+tags(n)+'</span></div>';
+  }
+  return h+'</div></div><div class="card"><h2>'+t('thisMonth')+'</h2>'+list+'<p class="mut">○ '+(L()?'Purnima':'पूर्णिमा')+' · ● '+(L()?'Amavasya':'अमावस्या')+' · ✦ '+(L()?'fast or festival':'व्रत या त्योहार')+'<br>'+t('calNote')+'</p></div>';
+}
+
+function chart(rows,target){
+  var W=640,H=230,l=34,r=6,top=10,bot=24;
+  var lo=rows.some(function(x){return x.v<0})?-100:0, y=function(v){return top+(100-v)/(100-lo)*(H-top-bot)};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+t('score')+' %">';
+  (lo<0?[-100,-50,0,50,100]:[0,25,50,75,100]).forEach(function(g){s+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+y(g)+'" y2="'+y(g)+'" stroke="var(--line)"/><text x="'+(l-6)+'" y="'+(y(g)+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+g+'</text>'});
+  var sw=(W-l-r)/rows.length, bw=Math.max(3,Math.min(36,sw-2)), every=Math.ceil(rows.length/12);
+  rows.forEach(function(d,i){
+    var x=l+i*sw+(sw-bw)/2;
+    if(d.v!==null&&d.v!==0){var a=y(0),b=y(d.v),rr=Math.min(4,bw/2,Math.abs(a-b)),dir=d.v>0?1:-1;
+      s+='<path fill="var(--'+(d.v>0?'pos':'neg')+')" d="M'+x+' '+a+'V'+(b+dir*rr)+'Q'+x+' '+b+' '+(x+rr)+' '+b+'H'+(x+bw-rr)+'Q'+(x+bw)+' '+b+' '+(x+bw)+' '+(b+dir*rr)+'V'+a+'Z"/>'}
+    if(i%every===0)s+='<text x="'+(x+bw/2)+'" y="'+(H-7)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+esc(d.k)+'</text>';
+    var info=d.full+': '+pct(d.v);
+    s+='<rect x="'+(l+i*sw)+'" y="'+top+'" width="'+sw+'" height="'+(H-top-bot)+'" fill="transparent" tabindex="0" data-tip="'+esc(info)+'"><title>'+esc(info)+'</title></rect>';
+  });
+  s+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+y(target)+'" y2="'+y(target)+'" stroke="var(--mut)" stroke-dasharray="5 4" pointer-events="none"/></svg>';
+  return s+'<div class="mut" id="tip" aria-live="polite">'+t('tap')+' – – '+t('target')+' '+target+'%</div><details><summary class="mut">'+t('table')+'</summary><table><tr><th>'+t('period')+'</th><th>'+t('score')+'</th></tr>'+rows.map(function(d){return '<tr><td>'+esc(d.full)+'</td><td>'+pct(d.v)+'</td></tr>'}).join('')+'</table></details>';
+}
+
+function vReports(){
+  if(ranchor===null)ranchor=effN();
+  var d=new Date(ranchor*864e5),y=d.getUTCFullYear(),m=d.getUTCMonth(),a,b,rows=[],title,n;
+  function dayRow(n,k){return {k:k,full:fmt(n,{day:'numeric',month:'short',weekday:'short'}),v:dayPct(n)}}
+  if(rtype==='week'){a=monday(ranchor);b=a+6;for(n=a;n<=b;n++)rows.push(dayRow(n,fmt(n,{weekday:'short'})));title=fmt(a,{day:'numeric',month:'short'})+' – '+fmt(b,{day:'numeric',month:'short',year:'numeric'})}
+  else if(rtype==='month'){a=dn(y,m,1);b=dn(y,m+1,0);for(n=a;n<=b;n++)rows.push(dayRow(n,String(n-a+1)));title=fmt(a,{month:'long',year:'numeric'})}
+  else if(rtype==='year'){a=dn(y,0,1);b=dn(y,11,31);for(var i=0;i<12;i++)rows.push({k:fmt(dn(y,i,1),{month:'short'}),full:fmt(dn(y,i,1),{month:'long',year:'numeric'}),v:range(dn(y,i,1),dn(y,i+1,0)).pct});title=String(y)}
+  else{a=numOf(CFG.start);b=effN();var y0=new Date(a*864e5).getUTCFullYear(),y1=new Date(b*864e5).getUTCFullYear();for(var j=y0;j<=y1;j++)rows.push({k:String(j),full:String(j),v:range(dn(j,0,1),dn(j,11,31)).pct});title=t('life')}
+  var per={},tot=range(a,b,per);
+  var h='<div class="card"><div class="row tabs">'+['week','month','year','life'].map(function(k){return '<button data-rt="'+k+'" aria-pressed="'+(rtype===k)+'">'+t(k)+'</button>'}).join('')+'</div><div class="row sp" style="margin-top:10px">'+(rtype==='life'?'<span></span>':'<button data-rm="-1" aria-label="previous">‹</button>')+'<h2 style="margin:0">'+esc(title)+'</h2>'+(rtype==='life'?'<span></span>':'<button data-rm="1" aria-label="next">›</button>')+'</div></div>';
+  h+='<div class="card"><div class="big">'+pct(tot.pct)+'</div><div class="mut">'+(tot.pct===null?t('nodata'):t('earned')+' '+tot.e+' / '+tot.m+' · '+t('penalty')+' '+tot.p+(b>=todayN()?' · '+t('soFar'):''))+'</div>'+meter(tot.pct,CFG.weekTarget)+'</div>';
+  h+='<div class="card">'+chart(rows,rtype==='week'||rtype==='month'?CFG.dayTarget:CFG.weekTarget)+'</div>';
+  var acts=Object.keys(per).map(function(k){return per[k]});
+  if(acts.length)h+='<div class="card"><h2>'+t('byAct')+'</h2><table><tr><th>'+t('name')+'</th><th>'+t('done')+'</th></tr>'+acts.map(function(q){return '<tr><td>'+esc(q.a.name)+'</td><td>'+q.done+(q.of>0?' / '+Math.round(q.of):'')+'</td></tr>'}).join('')+'</table></div>';
+  return h;
+}
+
+function opt(v,label,cur){return '<option value="'+v+'" '+(v===cur?'selected':'')+'>'+esc(label)+'</option>'}
+function vSettings(){
+  return '<div class="grid"><div class="card form"><label>'+t('lang')+'<select data-set="lang">'+opt('hi','हिन्दी',CFG.lang)+opt('en','English',CFG.lang)+'</select></label><label>'+t('city')+'<select data-set="city">'+Object.keys(CITIES).map(function(k){return opt(k,CITIES[k][L()],CFG.city)}).join('')+'</select></label><label>'+t('naming')+'<select data-set="naming">'+opt('purni',t('purni'),CFG.naming)+opt('amant',t('amant'),CFG.naming)+'</select></label><label>'+t('dt')+'<input type="number" min="0" max="100" data-set="dayTarget" value="'+CFG.dayTarget+'"></label><label>'+t('wt')+'<input type="number" min="0" max="100" data-set="weekTarget" value="'+CFG.weekTarget+'"></label><label>'+t('start')+'<input type="date" data-set="start" value="'+CFG.start+'"></label></div><div class="card form"><h2>'+t('backup')+'</h2><div class="mut">'+t('backupNote')+'</div><button class="pri" data-export>'+t('exp')+'</button><label>'+t('imp')+'<input type="file" id="imp" accept=".json,application/json"></label><div class="mut" role="status">'+esc(msg)+'</div></div></div>';
+}
+
+function render(){
+  document.documentElement.lang=CFG.lang;
+  $('title').textContent=t('title');$('langbtn').textContent=CFG.lang==='hi'?'English':'हिन्दी';status();
+  $('nav').innerHTML=TABS.map(function(k){return '<button data-tab="'+k+'" '+(view===k?'aria-current="page"':'')+'>'+t(k)+'</button>'}).join('');
+  var f=document.activeElement&&document.activeElement.id;
+  $('main').innerHTML={today:vToday,schedule:vSchedule,goals:vGoals,calendar:vCalendar,reports:vReports,settings:vSettings}[view]();
+  if(mode==='loading')$('main').querySelectorAll('form button,[data-del],[data-sample],[data-set],#imp').forEach(function(e){e.disabled=true});
+  if(f&&$(f))$(f).focus({preventScroll:true});
+}
+
+/* ---------- actions ---------- */
+function sample(){
+  var from=CFG.start, hi=CFG.lang==='hi';
+  [['प्रातः 5 बजे उठना','Wake up at 5 am','d',10],['ध्यान / पूजा','Meditation / puja','d',15],['व्यायाम / योग','Exercise / yoga','d',15],['पढ़ाई 2 घंटे','Study for 2 hours','d',20],['10 पन्ने पढ़ना','Read 10 pages','d',10],['लंबी सैर','Long walk','w',15],['देर रात तक मोबाइल','Phone late at night','d',-10],['जंक फूड','Junk food','d',-10]].forEach(function(x){
+    CFG.acts.push({id:uid(),name:hi?x[0]:x[1],type:x[2],vers:[{from:from,p:x[3],goal:3,days:ALL.slice()}]})});
+  [['05:00','06:00','प्रातः क्रिया','Morning routine'],['06:00','07:00','योग और ध्यान','Yoga and meditation'],['09:00','17:00','काम / पढ़ाई','Work / study'],['21:00','22:00','पढ़ना और दिन की समीक्षा','Reading and day review']].forEach(function(x){CFG.sched.push({id:uid(),s:x[0],e:x[1],title:hi?x[2]:x[3],days:ALL.slice()})});
+  saveCfg();render();
+}
+function addVersion(a,v){var from=isoOf(effN());v.from=from;a.vers=a.vers.filter(function(x){return x.from<from});a.vers.push(v)}
+function backupText(){return JSON.stringify({app:'sadhana',v:1,cfg:CFG,log:LOG})}
+function exportData(){
+  var name='sadhana backup '+isoOf(todayN())+'.json', data=backupText();
+  function anchor(){var u=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)}
+  if(window.claude&&window.claude.use)window.claude.use('downloads').then(function(d){if(d)d.save({filename:name,data:data}).catch(function(){});else anchor()});else anchor();
+}
+function importData(file){
+  file.text().then(function(txt){
+    var o=JSON.parse(txt);
+    if(!o||o.app!=='sadhana'||!o.cfg||!Array.isArray(o.cfg.acts)||!Array.isArray(o.cfg.sched))throw 0;
+    var good=o.cfg.acts.every(function(a){return /^[a-z0-9]+$/.test(a.id)&&Array.isArray(a.vers)&&a.vers.every(function(v){return typeof v.p==='number'&&/^\d{4}-\d\d-\d\d$/.test(v.from)&&Array.isArray(v.days)})})&&o.cfg.sched.every(function(b){return /^[a-z0-9]+$/.test(b.id)&&Array.isArray(b.days)});
+    if(!good)throw 0;
+    CFG=Object.assign(defaults(),o.cfg);
+    ['dayTarget','weekTarget'].forEach(function(k){CFG[k]=Number(CFG[k])||0});
+    if(!/^\d{4}-\d\d-\d\d$/.test(CFG.start))CFG.start='2027-01-01';
+    saveCfg();
+    Object.keys(o.log||{}).forEach(function(mk){
+      if(!/^\d{4}-\d\d$/.test(mk))return;
+      if(!LOG[mk])LOG[mk]={days:{}};merge(LOG[mk],o.log[mk]);
+      if(mode==='db'){var id='m-'+mk,full=JSON.parse(JSON.stringify(LOG[mk]));known[id]=1;write(id,function(){return col.doc(id).set(full)})}
+    });
+    if(mode!=='db')lsSave();
+    msg=t('restored');render();
+  }).catch(function(){msg=t('badFile');render()});
+}
+
+document.addEventListener('click',function(e){
+  var el=e.target.closest('button,[data-tip]');if(!el)return;var d=el.dataset;
+  if(el.id==='langbtn'){if(mode==='loading')return;CFG.lang=CFG.lang==='hi'?'en':'hi';saveCfg();msg='';render()}
+  else if(d.tip){$('tip').textContent=d.tip}
+  else if(d.tab){view=d.tab;editAct=editBlk=null;msg='';render();window.scrollTo(0,0)}
+  else if(d.nav!==undefined){sel=+d.nav===0?null:(sel===null?todayN():sel)+ +d.nav;render()}
+  else if(d.step){var n=sel===null?todayN():sel,p={d:{}};p.d[d.step]=Math.max(0,count(n,d.step)+ +d.by);saveDay(n,p);render()}
+  else if(d.day){sel=+d.day;view='today';render();window.scrollTo(0,0)}
+  else if(d.cm){var x=new Date(Date.UTC(calM[0],calM[1]+ +d.cm,1));calM=[x.getUTCFullYear(),x.getUTCMonth()];render()}
+  else if(d.rt){rtype=d.rt;render()}
+  else if(d.rm){var r=new Date(ranchor*864e5);ranchor=rtype==='week'?ranchor+7*d.rm:rtype==='month'?dn(r.getUTCFullYear(),r.getUTCMonth()+ +d.rm,1):dn(r.getUTCFullYear()+ +d.rm,0,1);render()}
+  else if(d.eb){editBlk=d.eb;msg='';render();window.scrollTo(0,0)}
+  else if(d.ea){editAct=d.ea;msg='';render();window.scrollTo(0,0)}
+  else if(d.cancel!==undefined){editAct=editBlk=null;msg='';render()}
+  else if(d.sample!==undefined){sample()}
+  else if(d.export!==undefined){exportData()}
+  else if(d.del){
+    if(!d.armed){el.dataset.armed='1';el.textContent=t('sure');return}
+    if(d.del==='sched')CFG.sched=CFG.sched.filter(function(b){return b.id!==d.id});
+    else CFG.acts.forEach(function(a){if(a.id===d.id)addVersion(a,{off:true,p:0,days:[]})});
+    editAct=editBlk=null;saveCfg();render();
+  }
+});
+document.addEventListener('change',function(e){
+  var el=e.target,d=el.dataset,n=sel===null?todayN():sel;
+  if(d.tick){var p={d:{}};p.d[d.tick]=el.checked?1:0;saveDay(n,p);render()}
+  else if(el.id==='note'){clearTimeout(noteT);saveDay(n,{note:el.value})}
+  else if(el.id==='pick'&&el.value){sel=numOf(el.value);render()}
+  else if(d.set){var k=d.set,v=el.value;if(k==='dayTarget'||k==='weekTarget')v=Math.max(0,Math.min(100,+v||0));if(k==='start'&&!v)return;CFG[k]=v;ranchor=null;calM=null;saveCfg();render()}
+  else if(el.id==='imp'&&el.files[0])importData(el.files[0]);
+});
+var noteT=null, noteP=null;
+document.addEventListener('input',function(e){
+  if(e.target.id!=='note'||mode==='loading')return;
+  var n=sel===null?todayN():sel, v=e.target.value;clearTimeout(noteT);
+  noteT=setTimeout(function(){saveDay(n,{note:v})},1500);
+});
+document.addEventListener('submit',function(e){
+  e.preventDefault();if(mode==='loading')return;
+  var days=[].map.call(e.target.querySelectorAll('input[name=day]:checked'),function(x){return +x.value});
+  if(e.target.id==='fblk'){
+    var b={id:editBlk||uid(),s:$('bs').value,e:$('be').value,title:$('bt').value.trim(),days:days};
+    if(!b.s||!b.e||!b.title||!days.length){msg=t('badS');$('fblk').querySelector('.row:last-child .mut').textContent=msg;return}
+    CFG.sched=CFG.sched.filter(function(x){return x.id!==b.id});CFG.sched.push(b);editBlk=null;
+  }else{
+    var name=$('an').value.trim(),pts=Math.round(+$('ap').value),type=$('ak').value,goal=Math.max(1,+$('ag').value||1);
+    if(!name||!pts||(type==='d'&&pts>0&&!days.length)){msg=t('bad');$('fact').querySelector('.row:last-child .mut').textContent=msg;return}
+    var a=CFG.acts.filter(function(x){return x.id===editAct})[0],v={p:pts,goal:goal,days:days};
+    if(!a){v.from=isoOf(effN());CFG.acts.push({id:uid(),name:name,type:type,vers:[v]})}
+    else{a.name=name;a.type=type;addVersion(a,v)}
+    editAct=null;
+  }
+  msg='';saveCfg();render();
+});
+document.addEventListener('visibilitychange',function(){var a=document.activeElement;if(!document.hidden&&view==='today'&&!(a&&a.id==='note'))render()});
+window.addEventListener('online',status);window.addEventListener('offline',status);
+boot();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
